@@ -735,17 +735,22 @@ unsigned LZ4_count(const BYTE* pIn, const BYTE* pMatch, const BYTE* pInLimit)
 {
     const BYTE* const pStart = pIn;
 
-    /* first 2 words : a single branch, the first differing word is selected without branch */
-    if (likely(pIn < pInLimit-(2*STEPSIZE-1))) {
-        reg_t const d0 = LZ4_read_ARCH(pMatch) ^ LZ4_read_ARCH(pIn);
-        reg_t const d1 = LZ4_read_ARCH(pMatch+STEPSIZE) ^ LZ4_read_ARCH(pIn+STEPSIZE);
-        if (d0 | d1) {
-            reg_t const d = d0 ? d0 : d1;
-            unsigned const base = d0 ? 0 : (unsigned)STEPSIZE;
-            return base + LZ4_NbCommonBytes(d);
-        }
-        pIn += 2*STEPSIZE; pMatch += 2*STEPSIZE;
-    }
+    if (likely(pIn < pInLimit-(STEPSIZE-1))) {
+        reg_t const diff = LZ4_read_ARCH(pMatch) ^ LZ4_read_ARCH(pIn);
+        if (!diff) {
+            pIn+=STEPSIZE; pMatch+=STEPSIZE;
+        } else {
+            return LZ4_NbCommonBytes(diff);
+    }   }
+
+    if (likely(pIn < pInLimit-(STEPSIZE-1))) {
+        reg_t const diff = LZ4_read_ARCH(pMatch) ^ LZ4_read_ARCH(pIn);
+        if (!diff) {
+            pIn+=STEPSIZE; pMatch+=STEPSIZE;
+        } else {
+            pIn += LZ4_NbCommonBytes(diff);
+            return (unsigned)(pIn - pStart);
+    }   }
 
     /* no `continue` : gcc predicts it unlikely, and moves the loop body out of line (#2145) */
     while (likely(pIn < pInLimit-(STEPSIZE-1))) {
